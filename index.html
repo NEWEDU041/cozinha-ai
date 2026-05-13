@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cozinha AI</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:system-ui,sans-serif;background:#f5f5f5;color:#222;padding:20px}
+.wrap{max-width:700px;margin:0 auto}
+h1{font-size:22px;margin-bottom:4px;color:#5a3a1a}
+.sub{font-size:13px;color:#888;margin-bottom:20px}
+.card{background:#fff;border-radius:12px;padding:20px;margin-bottom:16px;border:1px solid #e5e5e5;box-shadow:0 1px 4px rgba(0,0,0,.06)}
+label{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#888;margin-bottom:4px;font-weight:600}
+input[type=text],select,textarea{width:100%;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;font-family:inherit;background:#fafafa;outline:none}
+input[type=text]:focus,select:focus{border-color:#c4956a}
+.row{display:flex;gap:8px;align-items:center}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+@media(max-width:500px){.g2,.g3{grid-template-columns:1fr}}
+.field{margin-bottom:0}
+.pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.pill{padding:4px 12px;border:1px solid #ddd;border-radius:20px;cursor:pointer;font-size:12px;color:#555;background:#fafafa;user-select:none}
+.pill.on{background:#5a3a1a;color:#fff;border-color:#5a3a1a}
+.slabel{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#888;font-weight:600;margin:12px 0 6px;padding-top:8px;border-top:1px solid #f0f0f0}
+.btn{width:100%;padding:13px;background:#5a3a1a;color:#fff;border:none;border-radius:10px;font-size:15px;font-weight:600;cursor:pointer;margin-top:4px}
+.btn:hover{background:#7a4a2a}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn-sec{padding:8px 16px;background:none;border:1px solid #ddd;border-radius:8px;font-size:13px;cursor:pointer;color:#555}
+.status{font-size:13px;color:#888;margin-top:8px;min-height:20px}
+.ok{color:#2a7a2a}.err{color:#b03020}
+/* steps */
+.steps{margin:12px 0;display:flex;flex-direction:column;gap:5px}
+.step{display:flex;align-items:center;gap:8px;font-size:13px;color:#aaa}
+.step.done{color:#2a7a2a}.step.act{color:#c4956a;font-weight:500}
+.dot{width:18px;height:18px;border-radius:50%;background:#eee;display:flex;align-items:center;justify-content:center;font-size:10px;flex-shrink:0}
+.step.done .dot{background:#2a7a2a;color:#fff}
+.step.act .dot{background:#c4956a;color:#fff}
+/* upload */
+.drop{border:2px dashed #ddd;border-radius:10px;padding:24px;text-align:center;cursor:pointer;position:relative;transition:all .2s}
+.drop:hover,.drop.drag{border-color:#c4956a;background:#fdf9f5}
+.drop input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.drop-icon{font-size:32px;margin-bottom:6px}
+.drop h3{font-size:15px;color:#5a3a1a;margin-bottom:2px}
+.drop p{font-size:12px;color:#aaa}
+.thumbs{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.thumb{position:relative;width:80px;height:64px;border-radius:8px;overflow:hidden;border:2px solid #eee;flex-shrink:0}
+.thumb img{width:100%;height:100%;object-fit:cover}
+.thumb .rx{position:absolute;top:2px;right:2px;background:rgba(0,0,0,.55);color:#fff;border:none;border-radius:50%;width:16px;height:16px;font-size:9px;cursor:pointer;line-height:16px;padding:0}
+.thumb.main{border-color:#c4956a}
+/* result */
+.result-img{width:100%;border-radius:10px;display:block;max-height:400px;object-fit:contain;background:#111}
+/* before/after */
+.ba{position:relative;overflow:hidden;cursor:ew-resize;user-select:none;border-radius:10px;border:1px solid #eee}
+.ba img.ba-b{width:100%;display:block;max-height:400px;object-fit:cover}
+.ba-a{position:absolute;top:0;left:0;height:100%;overflow:hidden}
+.ba-a img{height:100%;max-height:400px;object-fit:cover;display:block}
+.ba-line{position:absolute;top:0;bottom:0;width:2px;background:#fff;box-shadow:0 0 6px rgba(0,0,0,.5);transform:translateX(-50%);pointer-events:none}
+.ba-circle{position:absolute;top:50%;transform:translate(-50%,-50%);width:34px;height:34px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.ba-tag{position:absolute;bottom:8px;font-size:11px;background:rgba(0,0,0,.55);color:#fff;padding:2px 7px;border-radius:4px;pointer-events:none}
+.ba-tag.l{left:8px}.ba-tag.r{right:8px}
+/* loading spinner */
+.spin{display:inline-block;width:18px;height:18px;border:2px solid #ddd;border-top-color:#c4956a;border-radius:50%;animation:sp .8s linear infinite;vertical-align:middle;margin-right:6px}
+@keyframes sp{to{transform:rotate(360deg)}}
+/* actions */
+.act-row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>🏠 Cozinha AI</h1>
+<div class="sub">Coloca móveis planejados na sua foto real · Usa OpenRouter</div>
+
+<!-- CHAVE -->
+<div class="card">
+  <label>🔑 Chave OpenRouter</label>
+  <div class="row">
+    <input type="text" id="key" placeholder="sk-or-v1-..." autocomplete="off" spellcheck="false">
+    <button class="btn-sec" onclick="saveKey()">Salvar</button>
+  </div>
+  <div class="status" id="key-st"></div>
+</div>
+
+<!-- FOTO -->
+<div class="card">
+  <label>📸 Foto do Imóvel</label>
+  <div class="drop" id="drop">
+    <input type="file" id="fi" accept="image/*" multiple>
+    <div class="drop-icon">🏠</div>
+    <h3>Envie a foto da cozinha</h3>
+    <p>Clique ou arraste · JPG, PNG</p>
+  </div>
+  <div class="thumbs" id="thumbs"></div>
+</div>
+
+<!-- OPÇÕES -->
+<div id="opts" style="display:none">
+<div class="card">
+  <label>🤖 Modelo de Imagem</label>
+  <select id="s-model">
+    <option value="google/gemini-2.5-flash-image">Gemini 2.5 Flash Image ⭐ ~$0.003 (recomendado)</option>
+    <option value="google/gemini-3.1-flash-image-preview">Gemini 3.1 Flash Image ~$0.004</option>
+    <option value="google/gemini-3-pro-image-preview">Gemini 3 Pro Image ~$0.012</option>
+    <option value="openai/gpt-5-image-mini">GPT-5 Image Mini ~$0.008</option>
+    <option value="openai/gpt-5-image">GPT-5 Image ~$0.10</option>
+  </select>
+  <div style="font-size:11px;color:#aaa;margin-top:4px">Modelos Gemini aceitam foto + editam com móveis. GPT-5 Image tem melhor fidelidade.</div>
+</div>
+
+<div class="card" style="background:#fffbe8;border-color:#f0d060">
+  <label style="color:#7a5a00">📍 Onde fica a área da cozinha na foto?</label>
+  <textarea id="s-zone" rows="2" style="font-size:13px;resize:none"
+    placeholder="Ex: a cozinha é só o canto esquerdo onde tem a pia e a janela. O resto é sala integrada — não colocar móveis lá."></textarea>
+  <div style="font-size:11px;color:#aaa;margin-top:4px">⚠️ Importante para ambientes integrados cozinha+sala</div>
+</div>
+
+<div class="card">
+  <label>🎨 Estilo e Acabamento</label>
+  <div class="g2">
+    <div class="field"><label>Estilo</label>
+      <select id="s-est"><option>Moderno Minimalista</option><option>Clássico Tradicional</option><option>Rústico</option><option>Escandinavo</option><option>Industrial</option><option>Contemporâneo</option></select></div>
+    <div class="field"><label>Cor dos Móveis</label>
+      <select id="s-cor"><option>Madeira Clara</option><option>Branco Off-White</option><option>Cinza Chumbo</option><option>Madeira Escura</option><option>Verde Escuro</option><option>Azul Petróleo</option><option>Preto Fosco</option></select></div>
+    <div class="field"><label>Bancada</label>
+      <select id="s-ban"><option>Granito Preto</option><option>Mármore Branco</option><option>Quartzo Cinza</option><option>Porcelanato Mármore</option><option>Madeira Maciça</option><option>Inox</option></select></div>
+    <div class="field"><label>Layout</label>
+      <select id="s-lay"><option>Em L</option><option>Linear (reta)</option><option>Em U</option><option>Com Ilha Central</option></select></div>
+    <div class="field"><label>Puxadores</label>
+      <select id="s-pux"><option>Oculto / Gola</option><option>Barra Inox</option><option>Barra Dourada</option><option>Botão Redondo</option><option>Preto Fosco</option></select></div>
+    <div class="field"><label>Tom da Luz</label>
+      <select id="s-luz"><option>Neutro 4000K</option><option>Frio 6500K</option><option>Quente 3000K</option></select></div>
+  </div>
+  <div class="slabel">Eletrodomésticos</div>
+  <div class="pills" id="p-ele">
+    <span class="pill on" data-v="cooktop embutido">Cooktop</span>
+    <span class="pill on" data-v="coifa">Coifa</span>
+    <span class="pill on" data-v="forno elétrico">Forno</span>
+    <span class="pill on" data-v="micro-ondas">Micro-ondas</span>
+    <span class="pill on" data-v="geladeira">Geladeira</span>
+    <span class="pill" data-v="lava-louças">Lava-Louças</span>
+    <span class="pill" data-v="cafeteira">Cafeteira</span>
+  </div>
+  <div class="slabel">Módulos</div>
+  <div class="pills" id="p-mod">
+    <span class="pill on" data-v="armários altos superiores">Armários Altos</span>
+    <span class="pill on" data-v="armários inferiores">Armários Inferiores</span>
+    <span class="pill on" data-v="despenseiro">Despenseiro</span>
+    <span class="pill" data-v="ilha central">Ilha Central</span>
+    <span class="pill" data-v="prateleiras">Prateleiras</span>
+    <span class="pill" data-v="nicho temperos">Nicho</span>
+    <span class="pill" data-v="lixeira embutida">Lixeira</span>
+  </div>
+</div>
+
+<button class="btn" id="btn" onclick="run()">✨ Adicionar Móveis na Foto</button>
+<div class="status" id="gen-st"></div>
+</div><!-- /opts -->
+
+<!-- LOADING -->
+<div class="card" id="loading" style="display:none">
+  <div class="steps">
+    <div class="step" id="s1"><div class="dot">1</div><span>Preparando imagem</span></div>
+    <div class="step" id="s2"><div class="dot">2</div><span>Enviando para o modelo</span></div>
+    <div class="step" id="s3"><div class="dot">3</div><span id="s3txt">Gerando foto com móveis...</span></div>
+    <div class="step" id="s4"><div class="dot">4</div><span>Concluído</span></div>
+  </div>
+</div>
+
+<!-- RESULTADO -->
+<div class="card" id="result" style="display:none">
+  <label style="margin-bottom:10px">✅ Resultado — arraste o slider para comparar</label>
+  <div id="ba-wrap"></div>
+  <div class="act-row" id="act-row">
+    <button class="btn-sec" onclick="openRefine()">✏️ Refinar</button>
+    <button class="btn-sec" onclick="retry()">🔄 Tentar novamente</button>
+    <a id="dl-link" download="cozinha-planejada.png"><button class="btn-sec">⬇️ Salvar foto</button></a>
+  </div>
+</div>
+
+<!-- REFINE -->
+<div id="modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:999;align-items:center;justify-content:center">
+  <div style="background:#fff;border-radius:12px;padding:20px;max-width:380px;width:90%">
+    <div style="font-size:16px;font-weight:600;margin-bottom:6px">✏️ Refinar</div>
+    <p style="font-size:13px;color:#888;margin-bottom:8px">O que quer ajustar?</p>
+    <textarea id="rtxt" rows="3" style="margin-bottom:8px" placeholder="Ex: armários mais altos, bancada preta, adicionar pendentes..."></textarea>
+    <div style="display:flex;gap:8px;justify-content:flex-end">
+      <button class="btn-sec" onclick="closeModal()">Cancelar</button>
+      <button class="btn" style="width:auto;padding:8px 16px" onclick="doRefine()">✨ Refinar</button>
+    </div>
+  </div>
+</div>
+
+</div><!-- /wrap -->
+<script>
+var imgs=[], _key='', _prompt='', _origSrc='', _secs=0, _tid=null;
+
+// KEY
+function saveKey(){
+  var k=document.getElementById('key').value.trim();
+  if(!k){setSt('key-st','⚠️ Digite a chave','');return;}
+  _key=k;
+  try{localStorage.setItem('or_key',k);}catch(e){}
+  setSt('key-st','✅ Chave salva!','ok');
+}
+function getKey(){
+  var k=document.getElementById('key').value.trim();
+  if(k)return(_key=k);
+  if(_key)return _key;
+  try{var s=localStorage.getItem('or_key');if(s)return(_key=s);}catch(e){}
+  return '';
+}
+function setSt(id,msg,cls){var e=document.getElementById(id);e.textContent=msg;e.className='status'+(cls?' '+cls:'');}
+
+window.onload=function(){
+  var k='';try{k=localStorage.getItem('or_key')||'';}catch(e){}
+  if(k){_key=k;document.getElementById('key').value=k;setSt('key-st','✅ Chave carregada!','ok');}
+  document.querySelectorAll('.pill').forEach(function(p){p.onclick=function(){p.classList.toggle('on');};});
+  var d=document.getElementById('drop');
+  d.addEventListener('dragover',function(e){e.preventDefault();d.classList.add('drag');});
+  d.addEventListener('dragleave',function(){d.classList.remove('drag');});
+  d.addEventListener('drop',function(e){e.preventDefault();d.classList.remove('drag');addFiles(e.dataTransfer.files);});
+  document.getElementById('fi').onchange=function(e){addFiles(e.target.files);};
+};
+
+function addFiles(files){
+  for(var i=0;i<files.length;i++){
+    if(!files[i].type.startsWith('image/'))continue;
+    if(imgs.length>=4)break;
+    (function(f){
+      var r=new FileReader();
+      r.onload=function(ev){
+        imgs.push({b64:ev.target.result.split(',')[1],mime:f.type,src:ev.target.result});
+        renderThumbs();document.getElementById('opts').style.display='block';
+      };
+      r.readAsDataURL(f);
+    })(files[i]);
+  }
+}
+function renderThumbs(){
+  var c=document.getElementById('thumbs');c.innerHTML='';
+  imgs.forEach(function(img,i){
+    var d=document.createElement('div');d.className='thumb'+(i===0?' main':'');
+    d.innerHTML='<img src="'+img.src+'"><button class="rx" onclick="removeImg('+i+')">×</button>';
+    c.appendChild(d);
+  });
+}
+function removeImg(i){imgs.splice(i,1);renderThumbs();}
+
+function gv(id){return[].slice.call(document.querySelectorAll('#'+id+' .pill.on')).map(function(p){return p.dataset.v;}).join(', ')||'nenhum';}
+function setStep(n){for(var i=1;i<=4;i++){var e=document.getElementById('s'+i);e.classList.remove('done','act');if(i<n)e.classList.add('done');else if(i===n)e.classList.add('act');}}
+function startTimer(){
+  _secs=0;if(_tid)clearInterval(_tid);
+  _tid=setInterval(function(){
+    _secs++;
+    var e=document.getElementById('s3txt');if(!e)return;
+    var m=_secs<15?'Gerando... ':_secs<40?'Processando... ':_secs<80?'Quase pronto... ':'Aguardando... ';
+    e.textContent=m+_secs+'s';
+  },1000);
+}
+function stopTimer(){if(_tid){clearInterval(_tid);_tid=null;}}
+
+function toDataUrl(b64,mime,maxPx,quality){
+  return new Promise(function(res){
+    var img=new Image();
+    img.onload=function(){
+      var w=img.width,h=img.height;
+      if(w>maxPx||h>maxPx){if(w>h){h=Math.round(h*maxPx/w);w=maxPx;}else{w=Math.round(w*maxPx/h);h=maxPx;}}
+      var c=document.createElement('canvas');c.width=w;c.height=h;
+      c.getContext('2d').drawImage(img,0,0,w,h);
+      res(c.toDataURL('image/jpeg',quality||0.85).split(',')[1]);
+    };
+    img.src='data:'+mime+';base64,'+b64;
+  });
+}
+
+async function callOR(key,model,content,modalities,imgConfig){
+  var payload={model:model,messages:[{role:'user',content:content}]};
+  if(modalities)payload.modalities=modalities;
+  if(imgConfig)payload.image_config=imgConfig;
+
+  var resp=await fetch('https://openrouter.ai/api/v1/chat/completions',{
+    method:'POST',
+    headers:{
+      'Authorization':'Bearer '+key,
+      'Content-Type':'application/json',
+      'HTTP-Referer':window.location.origin||'https://cozinhaai.app',
+      'X-Title':'CozinhaAI'
+    },
+    body:JSON.stringify(payload),
+    mode:'cors'
+  });
+
+  var data=await resp.json();
+  console.log('[OR] status='+resp.status,JSON.stringify(data).substring(0,400));
+
+  if(!resp.ok||data.error){
+    throw new Error((data.error&&(data.error.message||data.error.code))||'HTTP '+resp.status);
+  }
+  return data;
+}
+
+function extractImgUrl(data){
+  var msg=data.choices&&data.choices[0]&&data.choices[0].message;
+  if(!msg)return null;
+  // message.images[0].image_url.url (OpenRouter image generation format)
+  if(msg.images&&msg.images.length>0){
+    var im=msg.images[0];
+    return(im.image_url&&im.image_url.url)||im.url||null;
+  }
+  // content array with image_url block
+  if(Array.isArray(msg.content)){
+    for(var i=0;i<msg.content.length;i++){
+      var b=msg.content[i];
+      if(b.type==='image_url')return(b.image_url&&b.image_url.url)||b.image_url;
+      if(b.type==='image'&&b.source&&b.source.data)return'data:'+(b.source.media_type||'image/png')+';base64,'+b.source.data;
+    }
+  }
+  // base64 in text
+  if(typeof msg.content==='string'){
+    var m=msg.content.match(/data:image\/[^;]+;base64,[A-Za-z0-9+\/=]{20,}/);
+    if(m)return m[0];
+  }
+  return null;
+}
+
+async function run(){
+  var key=getKey();
+  if(!key){setSt('gen-st','⚠️ Cole sua chave OpenRouter e clique Salvar!','err');document.getElementById('key').focus();return;}
+  if(!imgs.length){setSt('gen-st','⚠️ Envie uma foto!','err');return;}
+
+  var model  =document.getElementById('s-model').value;
+  var estilo =document.getElementById('s-est').value;
+  var cor    =document.getElementById('s-cor').value;
+  var ban    =document.getElementById('s-ban').value;
+  var lay    =document.getElementById('s-lay').value;
+  var pux    =document.getElementById('s-pux').value;
+  var luz    =document.getElementById('s-luz').value;
+  var elet   =gv('p-ele');
+  var mod    =gv('p-mod');
+
+  document.getElementById('btn').disabled=true;
+  document.getElementById('loading').style.display='block';
+  document.getElementById('result').style.display='none';
+  document.getElementById('gen-st').textContent='';
+  _origSrc=imgs[0].src;
+
+  // Build prompt
+  _prompt='You are editing a room photo that has an INTEGRATED kitchen+living area.\n'
+    +'CRITICAL — READ THIS CAREFULLY:\n'
+    +(document.getElementById('s-zone').value.trim() ? 'KITCHEN ZONE (user description): '+document.getElementById('s-zone').value.trim()+'\\n\\n' : '')
+    +'The KITCHEN AREA is ONLY the small section of the room that already has:\n'
+    +'  - The existing sink/countertop (already installed)\n'
+    +'  - The window above or near the sink\n'
+    +'  - Wall tiles (if any)\n'
+    +'  - Electrical outlets grouped near that area\n'
+    +'The REST of the room (open space, living room side) is NOT kitchen — do NOT put cabinets there.\n\n'
+    +'STRICT PRESERVATION RULES:\n'
+    +'1. NEVER move or remove the existing sink — it stays exactly where it is\n'
+    +'2. NEVER move, add or remove any door, corridor, hallway or window\n'
+    +'3. NEVER change walls, floor, ceiling\n'
+    +'4. NEVER place cabinets in the living/open area — only in the kitchen section\n'
+    +'5. Keep EXACT same camera angle and perspective\n'
+    +'6. Electrical outlets stay in exact positions\n\n'
+    +'WHAT TO ADD (only in the kitchen area, around existing sink/countertop):\n'
+    +'- Style: '+estilo+'\n'
+    +'- Upper wall cabinets in '+cor+' ONLY above and around the existing countertop/sink wall\n'
+    +'- Lower base cabinets in '+cor+' continuing from the existing countertop with '+ban+' top in '+lay+' layout\n'
+    +'- Cabinet handles: '+pux+'\n'
+    +'- Appliances integrated into cabinets near sink area: '+elet+'\n'
+    +'- Additional modules in kitchen area only: '+mod+'\n'
+    +'- Under-cabinet and ceiling lighting only in kitchen zone: '+luz+'\n\n'
+    +'Result: photorealistic photo with kitchen furniture added ONLY in the kitchen area. Living room stays empty. Same photo, same angle.';
+
+  await generateImage(key,model);
+}
+
+async function generateImage(key,model){
+  try{
+    setStep(1);
+    // Resize: 1024px for best quality
+    var b64=await toDataUrl(imgs[0].b64,imgs[0].mime,1024,0.9);
+
+    setStep(2);
+    startTimer();
+
+    var isGemini=model.indexOf('gemini')>=0;
+    var isGPT=model.indexOf('gpt')>=0||model.indexOf('openai')>=0;
+    var isFlux=model.indexOf('flux')>=0;
+
+    // Build content with image reference
+    var content=[
+      {type:'image_url',image_url:{url:'data:image/jpeg;base64,'+b64}},
+      {type:'text',text:_prompt}
+    ];
+
+    // Set modalities based on model type
+    var modalities=null,imgConfig=null;
+    if(isGemini){modalities=['image','text'];imgConfig={aspect_ratio:'4:3'};}
+    else if(isGPT){modalities=['image','text'];}
+    else if(isFlux){modalities=['image'];}
+
+    setStep(3);
+    var data=await callOR(key,model,content,modalities,imgConfig);
+    stopTimer();
+
+    var url=extractImgUrl(data);
+    if(!url){
+      console.log('Full response:',JSON.stringify(data));
+      throw new Error('Modelo não retornou imagem. Resposta: '+JSON.stringify(data).substring(0,200));
+    }
+
+    setStep(4);
+    showResult(url);
+
+  }catch(e){
+    stopTimer();
+    document.getElementById('loading').style.display='none';
+    document.getElementById('btn').disabled=false;
+    var msg=e.message;
+    if(msg.indexOf('fetch')>=0||msg.indexOf('network')>=0||msg.indexOf('Failed')>=0){
+      msg='❌ Erro de conexão. Verifique sua internet e a chave OpenRouter.';
+    }
+    setSt('gen-st',msg,'err');
+  }
+}
+
+function showResult(url){
+  document.getElementById('loading').style.display='none';
+  document.getElementById('btn').disabled=false;
+
+  // Convert to blob URL if base64
+  var display=url;
+  if(url.startsWith('data:')){
+    try{
+      var p=url.split(','),mt=p[0].match(/:(.*?);/)[1];
+      var bs=atob(p[1]),arr=new Uint8Array(bs.length);
+      for(var i=0;i<bs.length;i++)arr[i]=bs.charCodeAt(i);
+      display=URL.createObjectURL(new Blob([arr],{type:mt}));
+    }catch(e){}
+  }
+
+  // Build before/after slider
+  var w=document.getElementById('ba-wrap');
+  w.innerHTML=
+    '<div class="ba" id="ba">'
+    +'<img class="ba-b" src="'+display+'" alt="depois">'
+    +'<div class="ba-a" id="ba-a" style="width:50%">'
+      +'<img src="'+_origSrc+'" style="width:100vw;max-width:700px;max-height:400px;object-fit:cover" alt="antes">'
+    +'</div>'
+    +'<div class="ba-line" id="ba-ln" style="left:50%"><div class="ba-circle">⇔</div></div>'
+    +'<span class="ba-tag l">📷 Original</span>'
+    +'<span class="ba-tag r">✨ Com Móveis</span>'
+    +'</div>';
+
+  document.getElementById('ba-wrap').querySelector('img.ba-b').onload=function(){
+    initSlider();
+  };
+
+  document.getElementById('dl-link').href=display;
+  document.getElementById('result').style.display='block';
+  document.getElementById('result').scrollIntoView({behavior:'smooth'});
+}
+
+function initSlider(){
+  var wrap=document.getElementById('ba');
+  var a=document.getElementById('ba-a');
+  var ln=document.getElementById('ba-ln');
+  if(!wrap||!a||!ln)return;
+  var drag=false;
+  function set(x){
+    var r=wrap.getBoundingClientRect(),p=Math.min(Math.max((x-r.left)/r.width,0),1);
+    a.style.width=(p*100)+'%';ln.style.left=(p*100)+'%';
+  }
+  wrap.onmousedown=function(e){drag=true;set(e.clientX);e.preventDefault();};
+  wrap.ontouchstart=function(e){drag=true;set(e.touches[0].clientX);};
+  document.onmousemove=function(e){if(drag)set(e.clientX);};
+  document.ontouchmove=function(e){if(drag)set(e.touches[0].clientX);};
+  document.onmouseup=document.ontouchend=function(){drag=false;};
+}
+
+function retry(){
+  document.getElementById('result').style.display='none';
+  document.getElementById('btn').disabled=true;
+  document.getElementById('loading').style.display='block';
+  generateImage(getKey(),document.getElementById('s-model').value);
+}
+
+function openRefine(){document.getElementById('modal').style.display='flex';}
+function closeModal(){document.getElementById('modal').style.display='none';}
+function doRefine(){
+  var extra=document.getElementById('rtxt').value.trim();
+  if(!extra)return;
+  _prompt=_prompt+'\nADDITIONAL ADJUSTMENT: '+extra;
+  closeModal();document.getElementById('rtxt').value='';
+  retry();
+}
+</script>
+</body>
+</html>
